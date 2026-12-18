@@ -28,3 +28,16 @@ async def reject_assignment(assignment_id: str, data: RejectRequest, db: Session
     await record_event(db, assignment.incident_id, "ASSIGNMENT_REJECTED", {"assignment_id": assignment.id, "resource_id": assignment.resource_id, "reason": data.reason}, role)
     await record_event(db, assignment.incident_id, "REPLAN_REQUIRED", {"reason": "assignment_rejected"}, "system")
     return assignment
+
+@router.patch("/{assignment_id}/status")
+async def progress(assignment_id: str, data: dict, db: Session = Depends(get_db), role: str = Depends(require_role("ambulance","responder","dispatcher"))):
+    a = db.get(Assignment, assignment_id)
+    if not a:
+        raise HTTPException(404, "Assignment not found")
+    target = data.get("status")
+    if (a.state, target) not in {("accepted","en_route"),("en_route","arrived")}:
+        raise HTTPException(409, "Invalid transition")
+    a.state = target
+    db.commit()
+    await record_event(db, a.incident_id, "ASSIGNMENT_"+target.upper(), {"assignment_id":a.id,"resource_id":a.resource_id}, role)
+    return a

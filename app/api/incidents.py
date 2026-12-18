@@ -16,6 +16,8 @@ router = APIRouter(prefix="/api/incidents", tags=["incidents"])
 
 @router.post("")
 async def create_incident(data: IncidentCreate, db: Session = Depends(get_db), role: str = Depends(require_role("witness", "dispatcher"))):
+    if not data.simulation:
+        raise HTTPException(status_code=400, detail="Training incidents only")
     incident_id = f"GL-{uuid4().hex[:10].upper()}"
     duplicates = find_possible_duplicates(db, data.latitude, data.longitude)
     incident = Incident(id=incident_id, **data.model_dump())
@@ -78,54 +80,6 @@ async def optimise(
 
     created_assignments = []
 
-    if plan.status == "proposed":
-        recommendation = plan.recommendation or {}
-
-        resource_ids = [
-            recommendation.get("ambulance_id"),
-            recommendation.get("responder_id")
-        ]
-
-        for resource_id in dict.fromkeys(resource_ids):
-            if not resource_id:
-                continue
-
-            existing = db.query(Assignment).filter_by(
-                plan_id=plan.id,
-                resource_id=resource_id
-            ).first()
-
-            if existing:
-                created_assignments.append(existing)
-                continue
-
-            assignment = Assignment(
-                id=f"AS-{uuid4().hex[:10].upper()}",
-                incident_id=incident_id,
-                plan_id=plan.id,
-                resource_id=resource_id,
-                state="requested"
-            )
-
-            db.add(assignment)
-            db.flush()
-
-            created_assignments.append(assignment)
-
-            await record_event(
-                db,
-                incident_id,
-                "ASSIGNMENT_REQUESTED",
-                {
-                    "assignment_id": assignment.id,
-                    "resource_id": resource_id,
-                    "plan_id": plan.id
-                },
-                role
-            )
-
-    db.commit()
-
     await record_event(
         db,
         incident_id,
@@ -140,6 +94,7 @@ async def optimise(
 
     return {
         "plan_id": plan.id,
+        "explanation": plan.explanation,
         "incident_id": incident_id,
         "status": plan.status,
         "recommendation": plan.recommendation,
@@ -161,9 +116,9 @@ async def approve_plan(plan_id: str, db: Session = Depends(get_db), role: str = 
         raise HTTPException(status_code=404, detail="Plan not found")
     if plan.status != "proposed":
         raise HTTPException(status_code=409, detail=f"Plan cannot be approved from state: {plan.status}")
+    assignments = create_assignments(db, plan)
     plan.status = "approved"
     db.commit()
-    assignments = create_assignments(db, plan)
     await record_event(db, plan.incident_id, "PLAN_APPROVED", {"plan_id": plan.id}, role)
     for assignment in assignments:
         await record_event(db, plan.incident_id, "ASSIGNMENT_REQUESTED", {"assignment_id": assignment.id, "resource_id": assignment.resource_id}, "system")
@@ -180,3 +135,9 @@ async def handover(incident_id: str, data: HandoverRequest, db: Session = Depend
     await record_event(db, incident_id, "PATIENT_HANDOVER_CONFIRMED", {"receiving_hospital_id": data.receiving_hospital_id, "confirmed_by": data.confirmed_by, "notes": data.notes}, role)
     await record_event(db, incident_id, "INCIDENT_CLOSED", {}, "system")
     return {"incident_id": incident_id, "status": "closed"}
+
+@router.get("/{incident_id}/plans")
+def list_plans(incident_id: str, db: Session = Depends(get_db), role: str = Depends(require_role("dispatcher","hospital","ambulance","responder"))):
+    return [dict(id=p.id, incident_id=p.incident_id, status=p.status, recommendation=p.recommendation, explanation=p.explanation,
+        assignments=[dict(id=a.id, resource_id=a.resource_id, incident_id=a.incident_id, state=a.state) for a in db.query(Assignment).filter_by(plan_id=p.id).all()])
+        for p in db.query(RescuePlan).filter_by(incident_id=incident_id).order_by(RescuePlan.version.desc()).all()]

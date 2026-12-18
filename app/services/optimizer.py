@@ -1,0 +1,96 @@
+"""Bridge database resources to Member 2's actual CP-SAT RescuePath solver.
+Travel times are modeled from straight-line distance, NOT emergency vehicle routing.
+"""
+from datetime import datetime, timezone, timedelta
+from uuid import uuid4
+from fastapi import HTTPException
+from sqlalchemy.orm import Session
+from app.models import Incident, Resource, RescuePlan, Assignment
+from app.services.routing import estimate_travel_minutes
+from goldenlink_intelligence.models import Incident as Case, Resource as Candidate, Coordinate, ResourceKind
+from goldenlink_intelligence.rescue_graph import RescueGraph
+from goldenlink_intelligence.capability_matching import CapabilityMatcher, MatchingPolicy, ResourceInfo, ResourceStatus, ConfirmationStatus
+from goldenlink_intelligence.rescue_optimizer import RescuePathOptimizer, OptimizationConfig
+
+def generate_plan(db: Session, incident: Incident):
+    if not incident.simulation or incident.status == "closed":
+        raise HTTPException(409, "Only active training incidents may be optimized")
+    now = datetime.now(timezone.utc)
+    graph = RescueGraph()
+    node = "incident:" + incident.id
+    point = Coordinate(incident.latitude, incident.longitude)
+    graph.add_location(node, point)
+    candidates, info, locations, hospitals = [], {}, {}, {}
+    locked = {a.resource_id for a in db.query(Assignment).filter(Assignment.state.in_(["requested","accepted","en_route","arrived"])).all()}
+    for row in db.query(Resource).filter_by(simulation=True).all():
+        if row.kind not in ("ambulance","responder","hospital"):
+            continue
+        kind = ResourceKind(row.kind)
+        pos = Coordinate(row.latitude, row.longitude)
+        rid = row.id
+        graph.add_location(rid, pos)
+        locations[rid] = rid
+        is_hospital = kind == ResourceKind.HOSPITAL
+        if is_hospital:
+            hospitals[rid] = rid
+        source, target = (node,rid) if is_hospital else (rid,node)
+        minutes = estimate_travel_minutes(row.latitude,row.longitude,incident.latitude,incident.longitude,35 if is_hospital else 25)
+        graph.add_route(source,target,max(0.001,minutes*60))
+        available = row.status == "available" and rid not in locked
+        seen = row.last_seen_at
+        if seen and seen.tzinfo is None:
+            seen = seen.replace(tzinfo=timezone.utc)
+        candidates.append(Candidate(rid,kind,pos,frozenset(row.capabilities or []),available))
+        info[rid] = ResourceInfo(ResourceStatus.AVAILABLE if available else ResourceStatus.OUT_OF_SERVICE,
+            ConfirmationStatus.SIMULATED if row.verified else ConfirmationStatus.UNKNOWN,seen,
+            bool(row.verified and available) if is_hospital else None)
+    # Shared nonclinical capability label supplied by the demo registry.
+    case = Case(incident.id,point,{"emergency"})
+    matched = CapabilityMatcher(graph,policy=MatchingPolicy(max_data_age=timedelta(seconds=180))).match(
+        case,candidates,incident_node_id=node,location_nodes=locations,resource_info=info,now=now)
+    result = RescuePathOptimizer(graph,OptimizationConfig(
+        responder_assistance_required=bool(matched.responders),scene_assessment_seconds=180,
+        default_hospital_handover_seconds=120)).optimize(matched,incident_node_id=node,hospital_nodes=hospitals)
+    def mins(seconds):
+        return round(seconds/60,2) if seconds is not None else None
+    def ident(resource):
+        return resource.resource_id if resource else None
+    recommendation = dict(algorithm="member2_rescuepath_cp_sat",solver_status=result.solver_status,
+        responder_id=ident(result.selected_responder),ambulance_id=ident(result.selected_ambulance),
+        hospital_id=ident(result.selected_hospital),first_assistance_minutes=mins(result.estimated_first_assistance_time),
+        appropriate_care_minutes=mins(result.estimated_time_to_appropriate_care),
+        estimated_ambulance_to_scene_min=mins(result.ambulance_route_time),
+        estimated_scene_to_hospital_min=mins(result.transport_route_time),
+        route_provenance="modeled haversine distance x1.35; assumed speeds",simulation=True,
+        warnings=list(result.warnings),solver_runtime_ms=result.solver_runtime_ms,
+        alternatives=[{"ambulance_id":p.ambulance.resource.resource_id,"hospital_id":p.hospital.resource.resource_id,
+            "appropriate_care_minutes":mins(p.estimated_time_to_appropriate_care)} for p in result.alternative_pathways])
+    version=db.query(RescuePlan).filter_by(incident_id=incident.id).count()+1
+    plan=RescuePlan(id=f"PL-{uuid4().hex[:10].upper()}",incident_id=incident.id,version=version,
+        status="proposed" if result.feasible else "infeasible",recommendation=recommendation,
+        explanation=" ".join(result.explanation)+" Training assumptions only; dispatcher review required.")
+    db.add(plan)
+    db.commit()
+    db.refresh(plan)
+    return plan
+
+def create_assignments(db: Session, plan: RescuePlan):
+    if plan.status != "proposed":
+        raise HTTPException(409,"Plan not proposed")
+    created=[]
+    for key in ("responder_id","ambulance_id","hospital_id"):
+        rid=plan.recommendation.get(key)
+        if not rid:
+            continue
+        resource=db.get(Resource,rid)
+        if not resource or not resource.simulation or resource.status!="available":
+            raise HTTPException(409,"Resource no longer available; replan")
+        if key=="hospital_id":
+            continue
+        if db.query(Assignment).filter(Assignment.resource_id==rid,Assignment.state.in_(["requested","accepted","en_route","arrived"])).first():
+            raise HTTPException(409,"Resource already assigned; replan")
+        assignment=Assignment(id=f"AS-{uuid4().hex[:10].upper()}",incident_id=plan.incident_id,plan_id=plan.id,resource_id=rid,state="requested")
+        db.add(assignment)
+        created.append(assignment)
+    db.commit()
+    return created

@@ -6,11 +6,11 @@ export type Plan={id:string;incident_id:string;assignments:Assignment[];first_as
 export type Event={event_id:string;event_type:string;incident_id:string;timestamp:string;payload?:Record<string,unknown>};
 export const base=(import.meta.env.VITE_API_URL||'').replace(/\/$/,'');
 export const connected=Boolean(base);
-export async function api<T>(path:string,method='GET',body?:unknown):Promise<T>{
+export async function api<T>(path:string,method='GET',body?:unknown,extraHeaders:Record<string,string>={}):Promise<T>{
  if(!base)throw new Error('Backend URL not configured. No emergency request has been sent.');
- const res=await fetch(base+path,{method,headers:{'Content-Type':'application/json'},credentials:'include',body:body===undefined?undefined:JSON.stringify(body)});
+ const res=await fetch(base+path,{method,headers:{'Content-Type':'application/json',...extraHeaders},credentials:'include',body:body===undefined?undefined:JSON.stringify(body)});
  if(!res.ok)throw new Error('Server rejected request ('+res.status+')');
- return res.json() as Promise<T>;
+ if(res.status===204)return undefined as T;return res.json() as Promise<T>;
 }
 export function subscribe(id:string,onEvent:(e:Event)=>void,onStatus:(s:string)=>void){
  if(!base)return ()=>{};

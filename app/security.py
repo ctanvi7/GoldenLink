@@ -7,7 +7,7 @@ ALLOWED_ROLES = {"witness", "responder", "ambulance", "hospital", "dispatcher", 
 
 
 def valid_demo_token(token: str) -> bool:
-    return not settings.demo_access_token or compare_digest(token.encode(),settings.demo_access_token.encode())
+    return settings.public_judging_demo or not settings.demo_access_token or compare_digest(token.encode(),settings.demo_access_token.encode())
 
 def require_role(*allowed: str):
     def dependency(x_user_role: str = Header(default="witness"), x_demo_token: str = Header(default="")):

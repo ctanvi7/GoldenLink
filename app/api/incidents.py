@@ -128,7 +128,9 @@ async def approve_plan(plan_id: str, db: Session = Depends(get_db), role: str = 
     await record_event(db, plan.incident_id, "PLAN_APPROVED", {"plan_id": plan.id}, role)
     for assignment in assignments:
         await record_event(db, plan.incident_id, "ASSIGNMENT_REQUESTED", {"assignment_id": assignment.id, "resource_id": assignment.resource_id}, "system")
-    return {"plan": plan, "assignments": assignments}
+    db.refresh(plan)
+    for assignment in assignments: db.refresh(assignment)
+    return {"plan": {"id":plan.id,"incident_id":plan.incident_id,"status":plan.status,"recommendation":plan.recommendation,"explanation":plan.explanation}, "assignments": [{"id":a.id,"resource_id":a.resource_id,"incident_id":a.incident_id,"plan_id":a.plan_id,"state":a.state} for a in assignments]}
 
 
 @router.post("/{incident_id}/handover")

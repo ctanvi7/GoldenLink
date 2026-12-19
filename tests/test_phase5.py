@@ -51,7 +51,7 @@ def setup_case():
     }
     matching = CapabilityMatcher(graph).match(
         incident, resources, incident_node_id="incident",
-        location_nodes={resource.resource_id: resource.resource_id for resource in resources},
+        location_nodes={resource.resource_id: "hospital-node" if resource.kind == ResourceKind.HOSPITAL else resource.resource_id for resource in resources},
         resource_info=info, now=now,
     )
     optimizer = RescuePathOptimizer(graph, OptimizationConfig(

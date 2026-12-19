@@ -546,7 +546,8 @@ class SelfHealingDispatchManager:
                     capacity = event.values["capacity"]
                     if isinstance(capacity, bool) or not isinstance(capacity, int) or capacity < 0:
                         raise ValueError("capacity must be a non-negative integer")
-                    resources[index] = replace(resource, capacity=max(1, capacity))
+                    # Dynamic capacity belongs to the scenario override; keep the
+                    # immutable resource baseline consistent with prior commitments.
                     hospital_caps[event.entity_id] = capacity
                 else:
                     return state, False, [f"unsupported_event_type:{event.event_type}"]

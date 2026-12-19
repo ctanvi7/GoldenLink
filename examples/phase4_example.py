@@ -47,7 +47,7 @@ def main() -> None:
             incident,
             resources,
             incident_node_id=f"node-{incident.incident_id}",
-            location_nodes={resource.resource_id: f"node-{resource.resource_id}" for resource in resources},
+            location_nodes={resource.resource_id: "hospital-node" if resource.kind == ResourceKind.HOSPITAL else f"node-{resource.resource_id}" for resource in resources},
             resource_info=now_info,
         )
         for incident in incidents

@@ -1,10 +1,8 @@
-"""Run against a fresh, private training deployment. No real patient data.
+"""Run against a fresh training deployment. No real patient data.
 Optional --live checks Geoapify, OSRM and Gemini using a fictional incident.
-Access token is read from the environment, never printed or sent in a URL.
 """
 import argparse
 import os
-import re
 import time
 from urllib.parse import urlsplit
 import httpx
@@ -20,11 +18,8 @@ def run(base, live):
     local=parts.hostname in ("127.0.0.1","localhost")
     if parts.username or parts.password or parts.query or parts.fragment or parts.path not in ("","/") or not (parts.scheme=="https" or local and parts.scheme=="http"):
         raise RuntimeError("Use an HTTPS origin (or local HTTP for isolated testing).")
-    token=os.environ.get("DEMO_ACCESS_TOKEN","")
-    if not re.fullmatch(r"[A-Za-z0-9_-]{24,}",token):
-        raise RuntimeError("Missing valid private demo access token")
     base=base.rstrip("/")
-    headers={"X-Demo-Token":token,"X-User-Role":"dispatcher"}
+    headers={"X-User-Role":"dispatcher"}
     with httpx.Client(base_url=base,timeout=90,follow_redirects=False) as c:
         def request(method,path,body=None):
             response=c.request(method,path,headers=headers,json=body)
@@ -34,7 +29,7 @@ def run(base, live):
         check(c.get("/health").json().get("status")=="ok","Health endpoint")
         root=c.get("/")
         check(root.status_code==200 and 'id="root"' in root.text,"Same-origin frontend served")
-        check(c.get("/api/incidents",headers={"X-User-Role":"dispatcher"}).status_code==401,"Anonymous API access blocked")
+        check(c.get("/api/incidents",headers={"X-User-Role":"dispatcher"}).status_code==200,"Password-free API access")
         incidents=request("GET","/api/incidents")
         check(not any(i["status"]!="closed" for i in incidents),"No active exercises; safe to run isolated smoke test")
         resources=request("GET","/api/resources")
@@ -47,9 +42,9 @@ def run(base, live):
                 check(ai["report"]["reported_victims"]==3 and bool(ai["report"]["english_summary"]),"Gemini fictional Kannada extraction")
             incident=request("POST","/api/incidents",{"latitude":12.9716,"longitude":77.5946,"description":"Automated fictional smoke test collision","reported_victims":1,"simulation":True})["incident"]["id"]
             wsbase=("wss" if parts.scheme=="https" else "ws")+"://"+parts.netloc
-            with connect(wsbase+"/ws/incidents/"+incident,subprotocols=["goldenlink",token],open_timeout=20,close_timeout=3) as ws:
+            with connect(wsbase+"/ws/incidents/"+incident,open_timeout=20,close_timeout=3) as ws:
                 import json
-                check(json.loads(ws.recv(timeout=15))["event_type"]=="INCIDENT_CREATED","Authenticated WebSocket event replay")
+                check(json.loads(ws.recv(timeout=15))["event_type"]=="INCIDENT_CREATED","WebSocket event replay")
                 if live:
                     directory=request("GET","/api/directory/hospitals?incident_id="+incident)
                     check(bool(directory["facilities"]) and all(f["readiness"]=="unknown" for f in directory["facilities"]),"Live mapped hospital discovery")

@@ -6,8 +6,6 @@ class Settings(BaseSettings):
     geoapify_api_key: str = ""
     gemini_api_key: str = ""
     gemini_model: str = "gemini-3.8-flash"
-    demo_access_token: str = ""
-    public_judging_demo: bool = False
     enable_public_road_routing: bool = False
     osrm_base_url: str = "https://router.project-osrm.org"
     ack_timeout_seconds: int = 45

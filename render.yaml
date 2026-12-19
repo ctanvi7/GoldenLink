@@ -15,5 +15,3 @@ services:
         value: gemini-3.8-flash
       - key: ENABLE_PUBLIC_ROAD_ROUTING
         value: "true"
-      - key: PUBLIC_JUDGING_DEMO
-        value: "true"

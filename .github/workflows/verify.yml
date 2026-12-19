@@ -40,9 +40,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t goldenlink-ci .
-      - name: Start gated container and verify complete HTTP lifecycle
+      - name: Start demo container and verify complete HTTP lifecycle
         run: |
-          docker run -d --name goldenlink-ci -e DEMO_ACCESS_TOKEN=ci-training-only-access-code -e PORT=8000 goldenlink-ci
+          docker run -d --name goldenlink-ci -e PORT=8000 goldenlink-ci
           for attempt in $(seq 1 30); do
             if docker exec goldenlink-ci python -c "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health',timeout=2)"; then break; fi
             sleep 2

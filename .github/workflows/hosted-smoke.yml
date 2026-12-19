@@ -4,12 +4,11 @@ on:
 permissions:
   contents: read
 jobs:
-  private-training-demo:
+  training-demo:
     runs-on: ubuntu-latest
     environment: goldenlink-demo
     env:
       GOLDENLINK_URL: ${{ vars.GOLDENLINK_URL }}
-      DEMO_ACCESS_TOKEN: ${{ secrets.DEMO_ACCESS_TOKEN }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5

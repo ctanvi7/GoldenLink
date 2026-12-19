@@ -53,6 +53,8 @@ async def update_location(resource_id: str, data: LocationUpdate, db: Session = 
     resource = db.get(Resource, resource_id)
     if not resource:
         raise HTTPException(status_code=404, detail="Resource not found")
+    if resource.kind == "hospital":
+        raise HTTPException(409, "Hospital coordinates are fixed; GPS updates are for mobile training resources only")
     resource.latitude = data.latitude
     resource.longitude = data.longitude
     resource.last_seen_at = datetime.now(timezone.utc)

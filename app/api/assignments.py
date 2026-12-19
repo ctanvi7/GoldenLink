@@ -1,7 +1,7 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models import Assignment
+from app.models import Assignment, Incident, Resource
 from app.schemas import RejectRequest
 from app.security import require_role
 from app.services.events import record_event
@@ -27,6 +27,12 @@ async def reject_assignment(assignment_id: str, data: RejectRequest, db: Session
     assignment = respond_to_assignment(db, assignment_id, False, data.reason)
     await record_event(db, assignment.incident_id, "ASSIGNMENT_REJECTED", {"assignment_id": assignment.id, "resource_id": assignment.resource_id, "reason": data.reason}, role)
     await record_event(db, assignment.incident_id, "REPLAN_REQUIRED", {"reason": "assignment_rejected"}, "system")
+    resource=db.get(Resource,assignment.resource_id)
+    if resource and resource.simulation: resource.status="unavailable"; db.commit()
+    from app.services.optimizer import generate_plan
+    incident=db.get(Incident,assignment.incident_id)
+    plan=generate_plan(db,incident)
+    await record_event(db, incident.id, "PLAN_REVISED", {"plan_id":plan.id,"status":plan.status}, "system")
     return assignment
 
 @router.patch("/{assignment_id}/status")

@@ -100,7 +100,7 @@ def generate_plan(db: Session, incident: Incident, hospital_mode: str | None = N
         estimated_ambulance_to_scene_min=mins(result.ambulance_route_time),
         estimated_scene_to_hospital_min=mins(result.transport_route_time),
         route_provenance="OSRM standard driving where available; explicit modeled fallback",route_sources=route_sources,routing_status=routing_status,simulation=True,
-        preserved_resource_ids=list(fixed.values()),warnings=list(result.warnings),rejections=[{"resource_id":x.resource_id,"reasons":list(x.reasons)} for x in matched.rejected],solver_runtime_ms=result.solver_runtime_ms,
+        preserved_resource_ids=list(fixed.values()),warnings=list(result.warnings),rejections=[{"resource_id":x.resource_id,"reasons":list(x.reasons),"blocking_incidents":sorted({a.incident_id for a in active if a.resource_id==x.resource_id and a.incident_id!=incident.id})} for x in matched.rejected],solver_runtime_ms=result.solver_runtime_ms,
         alternatives=[{"responder_id":p.responder.resource.resource_id if p.responder else None,"ambulance_id":p.ambulance.resource.resource_id,"hospital_id":p.hospital.resource.resource_id,
             "appropriate_care_minutes":mins(p.estimated_time_to_appropriate_care)} for p in result.alternative_pathways])
     for old in db.query(RescuePlan).filter_by(incident_id=incident.id,status="proposed").all():

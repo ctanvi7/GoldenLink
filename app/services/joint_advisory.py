@@ -59,11 +59,11 @@ def joint_advisory(db, conservative=False):
                 intervals[i.id][p.plan_id]={k:TimeInterval(v,.8*v,1.5*v,"synthetic stress assumption") for k,v in components.items()}
     result=MultiIncidentOptimizer(graph).optimize(cases,matching,incident_nodes=incident_nodes,hospital_nodes=hospital_nodes,pathway_configs=configs,uncertainty_enabled=conservative,objective_policy=ObjectivePolicy.CONSERVATIVE if conservative else ObjectivePolicy.NOMINAL,pathway_uncertainty=intervals)
     names={r.id:r.name.replace("Training proxy: ","") for r in rows}
-    def row(i,p):
-        estimate=result.pathway_time_estimates.get(i)
+    def row(i,p,include_stress=True):
+        estimate=result.pathway_time_estimates.get(i) if include_stress else None
         return {"incident":i,"ambulance":names[p.ambulance.resource.resource_id],"responder":names[p.responder.resource.resource_id] if p.responder else None,"hospital":names[p.hospital.resource.resource_id],"care_minutes":round(p.estimated_time_to_appropriate_care/60,2),"stress_upper_minutes":round(estimate.upper/60,2) if estimate else None}
     return {"status":result.solver_status,"rows":[row(i,p) for i,p in result.selected_pathways.items()],
             "unassigned":list(result.unassigned_incidents),"independent_conflicts":[{"resource":c.resource_id,"incidents":list(c.incident_ids)} for c in result.independent_baseline.conflicts],
-            "independent_rows":[row(i,p) for i,p in result.independent_baseline.selected_pathways.items()],
+            "independent_rows":[row(i,p,False) for i,p in result.independent_baseline.selected_pathways.items()],
             "solver_ms":result.solver_runtime_ms,"queue_size":len(queue),"evaluated":len(chosen),"excluded_committed":len(committed_incidents),"routing":provenance,
             "policy":"conservative synthetic 0.8–1.5× travel interval" if conservative else "nominal","notice":"Read-only training advisory. Equal incident weights; all selected incidents required; one assumed receiving slot per hospital. No clinical triage or dispatch. If infeasible, dispatcher must review capacity."}

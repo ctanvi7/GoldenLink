@@ -39,7 +39,7 @@ def generate_plan(db: Session, incident: Incident, hospital_mode: str | None = N
     point = Coordinate(incident.latitude, incident.longitude)
     graph.add_location(node, point)
     candidates, info, locations, hospitals = [], {}, {}, {}
-    active_states=("requested","accepted","en_route","arrived")
+    active_states=("requested","accepted","en_route","arrived","transporting","at_hospital")
     active=db.query(Assignment).filter(Assignment.state.in_(active_states)).all()
     own={a.resource_id:a for a in active if a.incident_id==incident.id}
     locked={a.resource_id for a in active if a.incident_id!=incident.id}
@@ -68,7 +68,10 @@ def generate_plan(db: Session, incident: Incident, hospital_mode: str | None = N
         minutes = estimate_travel_minutes(row.latitude,row.longitude,incident.latitude,incident.longitude,35 if is_hospital else 25)
         seconds=matrix.get(rid)
         route_sources[rid]="OSRM standard driving" if seconds is not None else "modeled distance and assumed speed"
-        graph.add_route(source,target,max(0.001,seconds if seconds is not None else minutes*60))
+        if routing_status=="osrm_standard_driving" and seconds is None:
+            route_sources[rid]="No road route returned"
+        else:
+            graph.add_route(source,target,max(0.001,seconds if seconds is not None else minutes*60))
         available = (row.status == "available" or (rid in own and row.status == "busy")) and rid not in locked and (row.kind not in fixed or fixed[row.kind]==rid)
         seen = row.last_seen_at
         if seen and seen.tzinfo is None:
@@ -90,7 +93,7 @@ def generate_plan(db: Session, incident: Incident, hospital_mode: str | None = N
         return round(seconds/60,2) if seconds is not None else None
     def ident(resource):
         return resource.resource_id if resource else None
-    recommendation = dict(hospital_mode=hospital_mode,mapped_candidate_ids=mapped_ids,excluded_facilities=excluded,discovery_warning=discovery_warning,algorithm="member2_rescuepath_cp_sat",solver_status=result.solver_status,
+    recommendation = dict(hospital_readiness_confirmed=False,hospital_mode=hospital_mode,mapped_candidate_ids=mapped_ids,excluded_facilities=excluded,discovery_warning=discovery_warning,algorithm="member2_rescuepath_cp_sat",solver_status=result.solver_status,
         responder_id=ident(result.selected_responder),ambulance_id=ident(result.selected_ambulance),
         hospital_id=ident(result.selected_hospital),first_assistance_minutes=mins(result.estimated_first_assistance_time),
         appropriate_care_minutes=mins(result.estimated_time_to_appropriate_care),
@@ -117,6 +120,8 @@ def create_assignments(db: Session, plan: RescuePlan):
     incident=db.get(Incident,plan.incident_id)
     if not incident or incident.status=="closed" or not incident.simulation:
         raise HTTPException(409,"Incident is not active")
+    latest=db.query(RescuePlan).filter_by(incident_id=plan.incident_id).order_by(RescuePlan.version.desc()).first()
+    if not latest or latest.id!=plan.id: raise HTTPException(409,"Only the latest proposed plan can be approved")
     created=[]
     pending=[]
     for key in ("responder_id","ambulance_id","hospital_id"):
@@ -124,12 +129,12 @@ def create_assignments(db: Session, plan: RescuePlan):
         if not rid:
             continue
         resource=db.get(Resource,rid)
-        if not resource or not resource.simulation or resource.status not in ("available","busy"):
+        if not resource or not resource.simulation or not resource.verified or "emergency" not in (resource.capabilities or []) or resource.status not in ("available","busy"):
             raise HTTPException(409,"Resource no longer available; replan")
         if key=="hospital_id":
             if resource.status!="available": raise HTTPException(409,"Hospital unavailable; replan")
             continue
-        existing=db.query(Assignment).filter(Assignment.resource_id==rid,Assignment.state.in_(["requested","accepted","en_route","arrived"])).first()
+        existing=db.query(Assignment).filter(Assignment.resource_id==rid,Assignment.state.in_(["requested","accepted","en_route","arrived","transporting","at_hospital"])).first()
         if existing:
             if existing.incident_id!=plan.incident_id: raise HTTPException(409,"Resource already assigned; replan")
             pending.append(existing)

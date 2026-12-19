@@ -10,7 +10,7 @@ router=APIRouter(prefix="/api/coverage", tags=["coverage"])
 
 @router.get("")
 def coverage(db: Session=Depends(get_db),role: str=Depends(require_role("dispatcher","admin"))):
-    locked={a.resource_id for a in db.query(Assignment).filter(Assignment.state.in_(["requested","accepted","en_route","arrived"])).all()}
+    locked={a.resource_id for a in db.query(Assignment).filter(Assignment.state.in_(["requested","accepted","en_route","arrived","transporting","at_hospital"])).all()}
     fleet=[r for r in db.query(Resource).filter_by(kind="ambulance",simulation=True,status="available",verified=True).all() if r.id not in locked]
     zones=[]
     for i in range(7):

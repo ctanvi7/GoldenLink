@@ -22,12 +22,14 @@ async def inject_event(data: SimulationEvent, db: Session = Depends(get_db), rol
     if resource and not resource.simulation:
         raise HTTPException(400, "Training resources only")
     if resource:
+        if db.query(Assignment).filter(Assignment.resource_id==resource.id,Assignment.incident_id!=incident.id,Assignment.state.in_(["requested","accepted","en_route","arrived","transporting","at_hospital"])).first():
+            raise HTTPException(409,"Resource is committed to another incident")
         expected={"hospital_unavailable":"hospital","ambulance_unavailable":"ambulance","responder_unavailable":"responder"}.get(data.event)
         if resource.kind!=expected:
             raise HTTPException(400,"Resource type does not match failure")
         resource.status = "unavailable"
         for a in db.query(Assignment).filter_by(incident_id=incident.id,resource_id=resource.id).all():
-            if a.state in ("requested","accepted","en_route","arrived"):
+            if a.state in ("requested","accepted","en_route","arrived","transporting","at_hospital"):
                 a.state="failed"
         db.commit()
     event_type = data.event.upper()

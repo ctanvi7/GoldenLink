@@ -143,13 +143,14 @@ async def handover(incident_id: str, data: HandoverRequest, db: Session = Depend
     if not plan or plan.recommendation.get("hospital_id")!=data.receiving_hospital_id:
         raise HTTPException(409,"Handover requires the approved receiving hospital")
     hospital=db.get(Resource,data.receiving_hospital_id)
+    if not plan.recommendation.get("hospital_readiness_confirmed"): raise HTTPException(409,"Receiving hospital must confirm test readiness for the approved plan")
     if not hospital or hospital.status!="available":
         raise HTTPException(409,"Receiving hospital is unavailable")
     ambulance=db.query(Assignment).filter_by(plan_id=plan.id,resource_id=plan.recommendation.get("ambulance_id")).first()
-    if not ambulance or ambulance.state!="arrived": raise HTTPException(409,"Ambulance must acknowledge arrival before test handover")
+    if not ambulance or ambulance.state!="at_hospital": raise HTTPException(409,"Ambulance must acknowledge arrival at receiving hospital before test handover")
     for a in db.query(Assignment).filter_by(incident_id=incident_id).all():
-        if a.state in ("requested","accepted","en_route","arrived"):
-            a.state="completed" if a.state=="arrived" else "cancelled"
+        if a.state in ("requested","accepted","en_route","arrived","transporting","at_hospital"):
+            a.state="completed" if a.state in ("arrived","at_hospital") else "cancelled"
             resource=db.get(Resource,a.resource_id)
             if resource and resource.status=="busy":
                 resource.status="available"
@@ -161,6 +162,10 @@ async def handover(incident_id: str, data: HandoverRequest, db: Session = Depend
 
 @router.get("/{incident_id}/plans")
 def list_plans(incident_id: str, db: Session = Depends(get_db), role: str = Depends(require_role("dispatcher","hospital","ambulance","responder"))):
-    return [dict(id=p.id, incident_id=p.incident_id, status=p.status, recommendation=p.recommendation, explanation=p.explanation,
-        assignments=[dict(id=a.id, resource_id=a.resource_id, incident_id=a.incident_id, state=a.state) for a in db.query(Assignment).filter_by(plan_id=p.id).all()])
-        for p in db.query(RescuePlan).filter_by(incident_id=incident_id).order_by(RescuePlan.version.desc()).all()]
+    plans=db.query(RescuePlan).filter_by(incident_id=incident_id).order_by(RescuePlan.version.desc()).all()
+    active=("requested","accepted","en_route","arrived","transporting","at_hospital")
+    return [dict(id=p.id, incident_id=p.incident_id,status=p.status,recommendation=p.recommendation,explanation=p.explanation,
+        assignments=[dict(id=a.id,resource_id=a.resource_id,incident_id=a.incident_id,state=a.state) for a in
+        (db.query(Assignment).filter(Assignment.incident_id==incident_id,Assignment.state.in_(active)).all()
+         if i==0 and p.status in ("proposed","infeasible") else db.query(Assignment).filter_by(plan_id=p.id).all())])
+        for i,p in enumerate(plans)]

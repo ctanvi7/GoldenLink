@@ -8,6 +8,7 @@ from fastapi import HTTPException
 from sqlalchemy.orm import Session
 from app.models import Incident, Resource, RescuePlan, Assignment
 from app.services.routing import estimate_travel_minutes
+from app.services.road_matrix import road_matrix
 from goldenlink_intelligence.models import Incident as Case, Resource as Candidate, Coordinate, ResourceKind
 from goldenlink_intelligence.rescue_graph import RescueGraph
 from goldenlink_intelligence.capability_matching import CapabilityMatcher, MatchingPolicy, ResourceInfo, ResourceStatus, ConfirmationStatus
@@ -34,7 +35,10 @@ def generate_plan(db: Session, incident: Incident):
         if row and row.status in ("available","busy"):
             fixed[row.kind]=rid
     # Preserve all viable existing assignments; do not silently substitute a committed crew.
-    for row in db.query(Resource).filter_by(simulation=True).all():
+    rows=db.query(Resource).filter_by(simulation=True).all()
+    matrix, routing_status=road_matrix(incident,rows)
+    route_sources={}
+    for row in rows:
         if row.kind not in ("ambulance","responder","hospital"):
             continue
         kind = ResourceKind(row.kind)
@@ -47,7 +51,9 @@ def generate_plan(db: Session, incident: Incident):
             hospitals[rid] = rid
         source, target = (node,rid) if is_hospital else (rid,node)
         minutes = estimate_travel_minutes(row.latitude,row.longitude,incident.latitude,incident.longitude,35 if is_hospital else 25)
-        graph.add_route(source,target,max(0.001,minutes*60))
+        seconds=matrix.get(rid)
+        route_sources[rid]="OSRM standard driving" if seconds is not None else "modeled distance and assumed speed"
+        graph.add_route(source,target,max(0.001,seconds if seconds is not None else minutes*60))
         available = (row.status == "available" or (rid in own and row.status == "busy")) and rid not in locked and (row.kind not in fixed or fixed[row.kind]==rid)
         seen = row.last_seen_at
         if seen and seen.tzinfo is None:
@@ -75,7 +81,7 @@ def generate_plan(db: Session, incident: Incident):
         appropriate_care_minutes=mins(result.estimated_time_to_appropriate_care),
         estimated_ambulance_to_scene_min=mins(result.ambulance_route_time),
         estimated_scene_to_hospital_min=mins(result.transport_route_time),
-        route_provenance="modeled haversine distance x1.35; assumed speeds",simulation=True,
+        route_provenance="OSRM standard driving where available; explicit modeled fallback",route_sources=route_sources,routing_status=routing_status,simulation=True,
         preserved_resource_ids=list(fixed.values()),warnings=list(result.warnings),rejections=[{"resource_id":x.resource_id,"reasons":list(x.reasons)} for x in matched.rejected],solver_runtime_ms=result.solver_runtime_ms,
         alternatives=[{"responder_id":p.responder.resource.resource_id if p.responder else None,"ambulance_id":p.ambulance.resource.resource_id,"hospital_id":p.hospital.resource.resource_id,
             "appropriate_care_minutes":mins(p.estimated_time_to_appropriate_care)} for p in result.alternative_pathways])

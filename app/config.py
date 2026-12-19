@@ -3,6 +3,8 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     database_url: str = "sqlite:///./goldenlink.db"
+    enable_public_road_routing: bool = False
+    osrm_base_url: str = "https://router.project-osrm.org"
     ack_timeout_seconds: int = 45
     resource_stale_seconds: int = 180
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"

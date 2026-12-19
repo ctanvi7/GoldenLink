@@ -1,0 +1,37 @@
+name: GoldenLink verification
+on:
+  push:
+    branches: [integration/goldenlink]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  backend:
+    runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: sqlite:///./ci-test.db
+      ENABLE_PUBLIC_ROAD_ROUTING: "false"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements.txt
+      - run: python -m pytest backend_tests tests -q
+      - run: python -m examples.final_research_workflow --output results/goldenlink-workflow.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-research-report
+          path: results/goldenlink-workflow.json
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: frontend
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install
+      - run: npm run build

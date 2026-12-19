@@ -3,6 +3,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 class Settings(BaseSettings):
     database_url: str = "sqlite:///./goldenlink.db"
+    geoapify_api_key: str = ""
     enable_public_road_routing: bool = False
     osrm_base_url: str = "https://router.project-osrm.org"
     ack_timeout_seconds: int = 45

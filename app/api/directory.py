@@ -27,7 +27,7 @@ def nearby(row):
 @router.get("/hospitals")
 def hospitals(incident_id:str=Query(...),db:Session=Depends(get_db),role:str=Depends(require_role("dispatcher","admin"))):
     row=incident_for(db,incident_id)
-    return {"facilities":nearby(row),"source":"OpenStreetMap / Overpass","readiness":"unknown","notice":"Map listings are not verified trauma facilities. No hospital has been contacted."}
+    return {"facilities":nearby(row),"source":"Public map directory (Geoapify or Overpass)","readiness":"unknown","notice":"Map listings are not verified trauma facilities. No hospital has been contacted."}
 
 @router.post("/training-hospital")
 def import_hospital(data:ImportRequest,db:Session=Depends(get_db),role:str=Depends(require_role("dispatcher","admin"))):

@@ -40,9 +40,20 @@ async def progress(assignment_id: str, data: dict, db: Session = Depends(get_db)
     a = db.get(Assignment, assignment_id)
     if not a:
         raise HTTPException(404, "Assignment not found")
-    target = data.get("status")
-    if (a.state, target) not in {("accepted","en_route"),("en_route","arrived")}:
-        raise HTTPException(409, "Invalid transition")
+    incident=db.get(Incident,a.incident_id)
+    resource=db.get(Resource,a.resource_id)
+    if not incident or not incident.simulation or incident.status=="closed" or not resource or resource.status!="busy":
+        raise HTTPException(409,"Assignment is not active")
+    target=data.get("status")
+    allowed={("accepted","en_route"),("en_route","arrived")}
+    if resource.kind=="ambulance":
+        allowed.update({("arrived","transporting"),("transporting","at_hospital")})
+    if (a.state,target) not in allowed: raise HTTPException(409,"Invalid transition")
+    if target in ("transporting","at_hospital"):
+        from app.models import RescuePlan
+        plan=db.query(RescuePlan).filter_by(incident_id=a.incident_id).order_by(RescuePlan.version.desc()).first()
+        if not plan or plan.status!="approved" or not plan.recommendation.get("hospital_readiness_confirmed"):
+            raise HTTPException(409,"Approve the latest plan and confirm receiving readiness before transport")
     a.state = target
     db.commit()
     await record_event(db, a.incident_id, "ASSIGNMENT_"+target.upper(), {"assignment_id":a.id,"resource_id":a.resource_id}, role)

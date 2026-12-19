@@ -57,7 +57,7 @@ def make_case(incident_count: int = 2, *, hospital_capacity: int = 2, with_share
             incident,
             resources,
             incident_node_id=f"node-{incident.incident_id}",
-            location_nodes={resource.resource_id: f"node-{resource.resource_id}" for resource in resources},
+            location_nodes={resource.resource_id: "hospital-node" if resource.kind == ResourceKind.HOSPITAL else f"node-{resource.resource_id}" for resource in resources},
             resource_info={resource.resource_id: ResourceInfo(
                 status=ResourceStatus.AVAILABLE,
                 confirmation=ConfirmationStatus.SIMULATED,

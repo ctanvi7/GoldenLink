@@ -3,7 +3,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models import Resource, Incident
+from app.models import Resource, Incident, Assignment
 from app.schemas import ResourceCreate, LocationUpdate, StatusUpdate
 from app.security import require_role
 from app.services.events import record_event
@@ -13,6 +13,7 @@ router = APIRouter(prefix="/api/resources", tags=["resources"])
 
 @router.post("")
 def create_resource(data: ResourceCreate, db: Session = Depends(get_db), role: str = Depends(require_role("dispatcher", "admin"))):
+    if not data.simulation: raise HTTPException(400,"Training resources only")
     resource_id = data.id or f"RS-{uuid4().hex[:10].upper()}"
     if db.get(Resource, resource_id):
         raise HTTPException(status_code=409, detail="Resource ID already exists")
@@ -39,6 +40,9 @@ async def update_status(resource_id: str, data: StatusUpdate, db: Session = Depe
     resource = db.get(Resource, resource_id)
     if not resource:
         raise HTTPException(status_code=404, detail="Resource not found")
+    if not resource.simulation: raise HTTPException(409,"Training resources only")
+    if db.query(Assignment).filter(Assignment.resource_id==resource.id,Assignment.state.in_(["requested","accepted","en_route","arrived","transporting","at_hospital"])).first():
+        raise HTTPException(409,"Resource has an active request; use assignment or failure controls")
     resource.status = data.status
     resource.last_seen_at = datetime.now(timezone.utc)
     db.commit()
@@ -53,6 +57,7 @@ async def update_location(resource_id: str, data: LocationUpdate, db: Session = 
     resource = db.get(Resource, resource_id)
     if not resource:
         raise HTTPException(status_code=404, detail="Resource not found")
+    if not resource.simulation: raise HTTPException(409,"Training resources only")
     if resource.kind == "hospital":
         raise HTTPException(409, "Hospital coordinates are fixed; GPS updates are for mobile training resources only")
     resource.latitude = data.latitude

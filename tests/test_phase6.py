@@ -63,7 +63,7 @@ def setup_state(incident_count=1, *, responders=False, hospital_capacity=3):
     state = DispatchState(
         incidents, resources, graph,
         {incident.incident_id: f"node-{incident.incident_id}" for incident in incidents},
-        {resource.resource_id: f"node-{resource.resource_id}" for resource in resources},
+        {resource.resource_id: "hospital-node" if resource.kind == ResourceKind.HOSPITAL else f"node-{resource.resource_id}" for resource in resources},
         {"hospital": "hospital-node"}, info,
         hospital_capacities={"hospital": hospital_capacity},
         pathway_configs={incident.incident_id: OptimizationConfig(responder_assistance_required=responders)

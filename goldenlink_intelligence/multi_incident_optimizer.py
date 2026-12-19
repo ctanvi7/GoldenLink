@@ -97,6 +97,7 @@ class MultiIncidentResult:
     pathway_time_estimates: Mapping[str, PathwayTimeEstimate] = field(default_factory=dict)
     uncertainty_warnings: tuple[str, ...] = ()
     synthetic_uncertainty: bool = False
+    warnings: tuple[str, ...] = ()
 
 
 class MultiIncidentOptimizer:
@@ -411,6 +412,7 @@ class MultiIncidentOptimizer:
             f"Weighted optimization objective: {objective:g} seconds under policy '{objective_policy.value if uncertainty_enabled else 'nominal deterministic'}'; displayed nominal care times remain separate.",
             f"Stability preference added {reassignment_penalty_seconds:g} seconds to each changed assignment with a supplied reference.",
             f"Risk weight: {float(risk_weight):g}; risk-adjusted cost uses nominal + weight × (upper − nominal)." if uncertainty_enabled and objective_policy == ObjectivePolicy.RISK_ADJUSTED else "",
+            "Conservative cost minimizes the weighted upper bound of modeled pathway time." if uncertainty_enabled and objective_policy == ObjectivePolicy.CONSERVATIVE else "",
             "Ambulance and responder use is limited to one selected incident per resource; hospital assignments respect configured or Phase 1 capacity.",
             (
                 f"Independent best-per-incident baseline costs {baseline.objective_value:g} weighted seconds and has {len(baseline.conflicts)} resource conflicts."
@@ -441,6 +443,7 @@ class MultiIncidentOptimizer:
             float(risk_weight) if uncertainty_enabled else 0.0,
             MappingProxyType(selected_estimates), tuple(uncertainty_warnings),
             any(estimate.synthetic_uncertainty for estimate in selected_estimates.values()),
+            tuple(warnings),
         )
 
     def _new_solver(self) -> cp_model.CpSolver:
@@ -694,7 +697,7 @@ class MultiIncidentOptimizer:
             incident_ids, empty, empty, empty, empty, empty, None, status,
             tuple(unassigned), MappingProxyType(dict(reasons)), (), (),
             MappingProxyType(dict(alternatives)), False, True, explanation, runtime_ms, baseline,
-            objective_policy, risk_weight, MappingProxyType({}), uncertainty_warnings, False,
+            objective_policy, risk_weight, MappingProxyType({}), uncertainty_warnings, False, warnings,
         )
 
     @staticmethod

@@ -1,6 +1,6 @@
 export type Point={lat:number;lon:number;accuracy?:number};
 export type Incident={id:string;description:string;victims:number;location:Point;status:string;simulation:boolean;created_at:string};
-export type Resource={id:string;name:string;kind:'responder'|'ambulance'|'hospital';location:Point;status:string;capabilities:string[]};
+export type Resource={id:string;name:string;kind:'responder'|'ambulance'|'hospital';location:Point;status:string;capabilities:string[];metadata_json?:{directory?:unknown};};
 export type Assignment={id:string;resource_id:string;status:string;incident_id:string};
 export type Plan={recommendation?:Record<string,any>;id:string;incident_id:string;assignments:Assignment[];first_assistance_minutes?:number;appropriate_care_minutes?:number;explanation?:string;status:string};
 export type Event={event_id:string;event_type:string;incident_id:string;timestamp:string;payload?:Record<string,unknown>};

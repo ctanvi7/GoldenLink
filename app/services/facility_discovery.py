@@ -7,7 +7,10 @@ from app.services.routing import haversine_km
 
 _cache={}
 _lock=Lock()
-URL="https://overpass-api.de/api/interpreter"
+URLS=("https://overpass-api.de/api/interpreter","https://overpass.private.coffee/api/interpreter")
+
+class DirectoryUnavailable(Exception):
+    pass
 
 def parse_hospitals(data, lat, lon):
     out=[]
@@ -33,11 +36,24 @@ def discover(lat,lon):
     with _lock:
         hit=_cache.get(key)
         if hit and time.monotonic()-hit[0]<600: return hit[1]
-    query=f'[out:json][timeout:20];(nwr["amenity"="hospital"](around:12000,{lat},{lon});nwr["healthcare"="hospital"](around:12000,{lat},{lon}););out center;'
-    with httpx.Client(timeout=25,headers={"User-Agent":"GoldenLinkTrainingPrototype/1.0"}) as client:
-        response=client.post(URL,data={"data":query});response.raise_for_status()
-    records=parse_hospitals(response.json(),lat,lon)
-    with _lock:
-        if len(_cache)>100: _cache.clear()
-        _cache[key]=(time.monotonic(),records)
-    return records
+    # GET avoids networks that block POST to public map services.
+    query=f'[out:json][timeout:12];nwr["amenity"="hospital"](around:12000,{lat},{lon});out center;'
+    errors=[]
+    with httpx.Client(timeout=httpx.Timeout(18,connect=5),follow_redirects=True,headers={"User-Agent":"GoldenLinkTrainingPrototype/1.0","Accept":"application/json"}) as client:
+        for url in URLS:
+            try:
+                response=client.get(url,params={"data":query})
+                response.raise_for_status()
+                data=response.json()
+                if not isinstance(data,dict) or not isinstance(data.get("elements"),list) or data.get("remark"):
+                    raise ValueError("Incomplete Overpass response")
+                records=parse_hospitals(data,lat,lon)
+                with _lock:
+                    if len(_cache)>100: _cache.clear()
+                    _cache[key]=(time.monotonic(),records)
+                return records
+            except httpx.HTTPStatusError as exc:
+                errors.append(f"{exc.request.url.host}: HTTP {exc.response.status_code}")
+            except (httpx.RequestError,ValueError,KeyError,TypeError) as exc:
+                errors.append(f"{url.split('/')[2]}: {type(exc).__name__}")
+    raise DirectoryUnavailable("; ".join(errors))

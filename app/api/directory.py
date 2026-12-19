@@ -3,7 +3,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import Incident, Resource
 from app.security import require_role
-from app.services.facility_discovery import discover
+from app.services.facility_discovery import discover, DirectoryUnavailable
 from pydantic import BaseModel
 import httpx
 
@@ -21,7 +21,8 @@ def incident_for(db,id):
 
 def nearby(row):
     try: return discover(row.latitude,row.longitude)
-    except (httpx.HTTPError,ValueError,KeyError,TypeError): raise HTTPException(503,"Public hospital directory is temporarily unavailable. Retry later; no fictional results were substituted.")
+    except DirectoryUnavailable as exc:
+        raise HTTPException(503,f"Public hospital lookup failed: {exc}. No fictional results substituted.") from exc
 
 @router.get("/hospitals")
 def hospitals(incident_id:str=Query(...),db:Session=Depends(get_db),role:str=Depends(require_role("dispatcher","admin"))):

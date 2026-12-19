@@ -8,7 +8,6 @@ from app.models import Incident, Resource, Assignment, RescuePlan, IncidentEvent
 from app.config import settings
 
 def test_end_training_releases_only_selected_reservations(monkeypatch):
-    monkeypatch.setattr(settings,"demo_access_token","")
     engine=create_engine("sqlite://",connect_args={"check_same_thread":False},poolclass=StaticPool)
     Base.metadata.create_all(engine)
     def override():

@@ -26,3 +26,9 @@ def summary(db: Session = Depends(get_db), role: str = Depends(require_role("dis
 def research(role: str = Depends(require_role("dispatcher","admin"))):
     from goldenlink_intelligence.integration import run_research_workflow
     return run_research_workflow().to_dict()
+
+
+@router.get("/joint-advisory")
+def joint(conservative:bool=False,db:Session=Depends(get_db),role:str=Depends(require_role("dispatcher","admin"))):
+    from app.services.joint_advisory import joint_advisory
+    return joint_advisory(db,conservative)

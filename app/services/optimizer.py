@@ -144,6 +144,9 @@ def create_assignments(db: Session, plan: RescuePlan):
         db.add(assignment)
         created.append(assignment)
     for existing in pending:
+        previous_plan=db.get(RescuePlan,existing.plan_id)
+        if existing.state=="at_hospital" and previous_plan and previous_plan.recommendation.get("hospital_id")!=plan.recommendation.get("hospital_id"):
+            existing.state="transporting"
         existing.plan_id=plan.id
     for old in db.query(RescuePlan).filter_by(incident_id=plan.incident_id,status="approved").all():
         old.status="superseded"

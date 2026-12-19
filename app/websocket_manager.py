@@ -7,7 +7,7 @@ class ConnectionManager:
         self.connections: dict[str, set[WebSocket]] = defaultdict(set)
 
     async def connect(self, incident_id: str, websocket: WebSocket):
-        await websocket.accept(subprotocol="goldenlink" if "goldenlink" in websocket.scope.get("subprotocols",[]) else None)
+        await websocket.accept()
         self.connections[incident_id].add(websocket)
 
     def disconnect(self, incident_id: str, websocket: WebSocket):

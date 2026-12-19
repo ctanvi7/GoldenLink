@@ -12,6 +12,8 @@ with SessionLocal() as db:
         if row is None:
             db.add(Resource(id=rid,name="TRAINING "+rid,kind=kind,latitude=lat,longitude=lon,capabilities=["emergency"],verified=True,simulation=True,status="available"))
         elif row.simulation and row.status=="available":
+            if kind=="hospital":
+                row.latitude, row.longitude=lat,lon
             row.last_seen_at=datetime.now(timezone.utc)
     db.commit()
 print("Training resources seeded/refreshed; no real services contacted.")

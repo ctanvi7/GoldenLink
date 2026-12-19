@@ -9,7 +9,7 @@ from app.services.events import record_event
 from app.services.deduplication import find_possible_duplicates
 from app.services.optimizer import generate_plan, create_assignments
 from uuid import uuid4
-from app.models import Assignment
+from app.models import Assignment, Resource
 
 router = APIRouter(prefix="/api/incidents", tags=["incidents"])
 
@@ -130,6 +130,20 @@ async def handover(incident_id: str, data: HandoverRequest, db: Session = Depend
     incident = db.get(Incident, incident_id)
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
+    if not incident.simulation or incident.status=="closed":
+        raise HTTPException(409,"Only active training incidents can be handed over")
+    plan=db.query(RescuePlan).filter_by(incident_id=incident_id,status="approved").order_by(RescuePlan.version.desc()).first()
+    if not plan or plan.recommendation.get("hospital_id")!=data.receiving_hospital_id:
+        raise HTTPException(409,"Handover requires the approved receiving hospital")
+    hospital=db.get(Resource,data.receiving_hospital_id)
+    if not hospital or hospital.status!="available":
+        raise HTTPException(409,"Receiving hospital is unavailable")
+    for a in db.query(Assignment).filter_by(incident_id=incident_id).all():
+        if a.state in ("requested","accepted","en_route","arrived"):
+            a.state="completed" if a.state=="arrived" else "cancelled"
+            resource=db.get(Resource,a.resource_id)
+            if resource and resource.status=="busy":
+                resource.status="available"
     incident.status = "closed"
     db.commit()
     await record_event(db, incident_id, "PATIENT_HANDOVER_CONFIRMED", {"receiving_hospital_id": data.receiving_hospital_id, "confirmed_by": data.confirmed_by, "notes": data.notes}, role)

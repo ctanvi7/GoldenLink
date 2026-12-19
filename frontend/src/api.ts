@@ -18,7 +18,7 @@ export async function api<T>(path:string,method='GET',body?:unknown,extraHeaders
  if(path==='/api/simulation/events')payload={incident_id:payload.incident_id,event:payload.event_type.toLowerCase().replace('responder_declined','responder_unavailable'),resource_id:payload.resource_id||null};
  if(path.startsWith('/api/plans/'))target=path.replace('/api/plans/','/api/incidents/plans/');
  const res=await fetch(base+target,{method,headers:{'Content-Type':'application/json','X-User-Role':role,...extraHeaders},credentials:'include',body:payload===undefined?undefined:JSON.stringify(payload)});
- if(!res.ok)throw new Error('Server rejected request ('+res.status+')');
+ if(!res.ok){let detail='';try{const error=await res.json();detail=typeof error.detail==='string'?error.detail:JSON.stringify(error.detail??'')}catch{}throw new Error(detail||('Server rejected request ('+res.status+')'));}
  if(res.status===204)return undefined as T;const data=await res.json();
  const location=(x:any)=>({lat:x.latitude,lon:x.longitude,accuracy:x.location_accuracy_m});
  const incident=(x:any)=>({...x,location:location(x),victims:x.reported_victims});

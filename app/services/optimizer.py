@@ -16,6 +16,8 @@ def generate_plan(db: Session, incident: Incident):
     if not incident.simulation or incident.status == "closed":
         raise HTTPException(409, "Only active training incidents may be optimized")
     now = datetime.now(timezone.utc)
+    # Synthetic registry records are scenario inputs, not live provider telemetry.
+    # Do not expire explicitly simulated availability merely due to elapsed demo time.
     graph = RescueGraph()
     node = "incident:" + incident.id
     point = Coordinate(incident.latitude, incident.longitude)
@@ -46,7 +48,7 @@ def generate_plan(db: Session, incident: Incident):
             bool(row.verified and available) if is_hospital else None)
     # Shared nonclinical capability label supplied by the demo registry.
     case = Case(incident.id,point,{"emergency"})
-    matched = CapabilityMatcher(graph,policy=MatchingPolicy(max_data_age=timedelta(seconds=180))).match(
+    matched = CapabilityMatcher(graph,policy=MatchingPolicy(allow_simulated_information=True)).match(
         case,candidates,incident_node_id=node,location_nodes=locations,resource_info=info,now=now)
     result = RescuePathOptimizer(graph,OptimizationConfig(
         responder_assistance_required=bool(matched.responders),scene_assessment_seconds=180,
@@ -62,9 +64,11 @@ def generate_plan(db: Session, incident: Incident):
         estimated_ambulance_to_scene_min=mins(result.ambulance_route_time),
         estimated_scene_to_hospital_min=mins(result.transport_route_time),
         route_provenance="modeled haversine distance x1.35; assumed speeds",simulation=True,
-        warnings=list(result.warnings),solver_runtime_ms=result.solver_runtime_ms,
-        alternatives=[{"ambulance_id":p.ambulance.resource.resource_id,"hospital_id":p.hospital.resource.resource_id,
+        warnings=list(result.warnings),rejections=[{"resource_id":x.resource_id,"reasons":list(x.reasons)} for x in matched.rejected],solver_runtime_ms=result.solver_runtime_ms,
+        alternatives=[{"responder_id":p.responder.resource.resource_id if p.responder else None,"ambulance_id":p.ambulance.resource.resource_id,"hospital_id":p.hospital.resource.resource_id,
             "appropriate_care_minutes":mins(p.estimated_time_to_appropriate_care)} for p in result.alternative_pathways])
+    for old in db.query(RescuePlan).filter_by(incident_id=incident.id,status="proposed").all():
+        old.status="superseded"
     version=db.query(RescuePlan).filter_by(incident_id=incident.id).count()+1
     plan=RescuePlan(id=f"PL-{uuid4().hex[:10].upper()}",incident_id=incident.id,version=version,
         status="proposed" if result.feasible else "infeasible",recommendation=recommendation,
@@ -77,6 +81,9 @@ def generate_plan(db: Session, incident: Incident):
 def create_assignments(db: Session, plan: RescuePlan):
     if plan.status != "proposed":
         raise HTTPException(409,"Plan not proposed")
+    incident=db.get(Incident,plan.incident_id)
+    if not incident or incident.status=="closed" or not incident.simulation:
+        raise HTTPException(409,"Incident is not active")
     created=[]
     for key in ("responder_id","ambulance_id","hospital_id"):
         rid=plan.recommendation.get(key)

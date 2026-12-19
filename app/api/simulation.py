@@ -39,3 +39,9 @@ async def inject_event(data: SimulationEvent, db: Session = Depends(get_db), rol
     plan = generate_plan(db, incident)
     await record_event(db, incident.id, "PLAN_REVISED", {"plan_id":plan.id,"status":plan.status}, "system")
     return {"accepted": True, "event": event_type, "plan_id": plan.id, "status":plan.status, "recommendation":plan.recommendation}
+
+
+@router.post("/run")
+def run_synthetic_benchmark(role: str = Depends(require_role("dispatcher","admin"))):
+    from goldenlink_intelligence.integration import run_research_workflow
+    return run_research_workflow().to_dict()

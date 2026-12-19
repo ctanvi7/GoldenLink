@@ -15,3 +15,6 @@ Run python -m pytest tests backend_tests and npm run build.
 
 ## Status
 Member 2 CP-SAT RescuePath is called for live test incident plans. Route costs are modeled distance and assumed speed, not live road-network ETAs. Frontend route preview separately uses OSRM. Single-incident optimization only in dispatch; advanced research modules remain separate. Header-based roles are not authentication; local/private testing only. No real patients or dispatch. Approval required; confirmed assignments protected from reassignment. Failure injection recomputes a candidate plan; existing committed resources are excluded, so escalation may be necessary. No clinical validation. No public deployment until access control is implemented and tested.
+
+## Integration update
+Training-only dispatch preserves viable same-incident assignments on revised plan approval. Handover requires the latest approved plan and ambulance arrival. `/api/analytics/research` and `/api/simulation/run` execute the existing fixed synthetic research workflow; `/api/coverage` returns a modeled synthetic ambulance-access grid, not field coverage. Optional responders still use the original solver's required-responder timing assumption. Run `python -m pytest backend_tests/test_integrated_lifecycle.py` for the new isolated lifecycle test. Local/private testing only.

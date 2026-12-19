@@ -20,3 +20,9 @@ def summary(db: Session = Depends(get_db), role: str = Depends(require_role("dis
         "plans_proposed": db.query(func.count(RescuePlan.id)).filter(RescuePlan.status == "proposed").scalar() or 0,
         "plans_infeasible": db.query(func.count(RescuePlan.id)).filter(RescuePlan.status == "infeasible").scalar() or 0,
     }
+
+
+@router.get("/research")
+def research(role: str = Depends(require_role("dispatcher","admin"))):
+    from goldenlink_intelligence.integration import run_research_workflow
+    return run_research_workflow().to_dict()

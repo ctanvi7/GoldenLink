@@ -132,12 +132,15 @@ async def handover(incident_id: str, data: HandoverRequest, db: Session = Depend
         raise HTTPException(status_code=404, detail="Incident not found")
     if not incident.simulation or incident.status=="closed":
         raise HTTPException(409,"Only active training incidents can be handed over")
-    plan=db.query(RescuePlan).filter_by(incident_id=incident_id,status="approved").order_by(RescuePlan.version.desc()).first()
+    plan=db.query(RescuePlan).filter_by(incident_id=incident_id).order_by(RescuePlan.version.desc()).first()
+    if plan and plan.status!="approved": raise HTTPException(409,"Review and approve the latest rescue plan before handover")
     if not plan or plan.recommendation.get("hospital_id")!=data.receiving_hospital_id:
         raise HTTPException(409,"Handover requires the approved receiving hospital")
     hospital=db.get(Resource,data.receiving_hospital_id)
     if not hospital or hospital.status!="available":
         raise HTTPException(409,"Receiving hospital is unavailable")
+    ambulance=db.query(Assignment).filter_by(plan_id=plan.id,resource_id=plan.recommendation.get("ambulance_id")).first()
+    if not ambulance or ambulance.state!="arrived": raise HTTPException(409,"Ambulance must acknowledge arrival before test handover")
     for a in db.query(Assignment).filter_by(incident_id=incident_id).all():
         if a.state in ("requested","accepted","en_route","arrived"):
             a.state="completed" if a.state=="arrived" else "cancelled"

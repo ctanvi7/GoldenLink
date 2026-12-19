@@ -4,7 +4,7 @@ from app.config import settings
 from app.database import Base, engine, SessionLocal
 from app.models import IncidentEvent, Incident
 from app.websocket_manager import manager
-from app.api import incidents, resources, assignments, hospitals, simulation, analytics
+from app.api import incidents, resources, assignments, hospitals, simulation, analytics, coverage
 
 Base.metadata.create_all(bind=engine)
 
@@ -28,6 +28,7 @@ app.include_router(assignments.router)
 app.include_router(hospitals.router)
 app.include_router(simulation.router)
 app.include_router(analytics.router)
+app.include_router(coverage.router)
 
 
 @app.get("/")

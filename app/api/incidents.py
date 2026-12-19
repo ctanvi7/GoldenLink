@@ -1,4 +1,6 @@
 from uuid import uuid4
+from typing import Literal
+from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.database import get_db
@@ -65,9 +67,13 @@ def timeline(incident_id: str, db: Session = Depends(get_db), role: str = Depend
 
 
 
+class OptimiseRequest(BaseModel):
+    hospital_mode: Literal["mapped","practice"] | None = None
+
 @router.post("/{incident_id}/optimise")
 async def optimise(
     incident_id: str,
+    data: OptimiseRequest | None = None,
     db: Session = Depends(get_db),
     role: str = Depends(require_role("dispatcher", "admin"))
 ):
@@ -76,7 +82,7 @@ async def optimise(
     if not incident:
         raise HTTPException(status_code=404, detail="Incident not found")
 
-    plan = generate_plan(db, incident)
+    plan = generate_plan(db, incident, data.hospital_mode if data else None)
 
     created_assignments = []
 

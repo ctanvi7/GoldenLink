@@ -14,9 +14,23 @@ from goldenlink_intelligence.rescue_graph import RescueGraph
 from goldenlink_intelligence.capability_matching import CapabilityMatcher, MatchingPolicy, ResourceInfo, ResourceStatus, ConfirmationStatus
 from goldenlink_intelligence.rescue_optimizer import RescuePathOptimizer, OptimizationConfig
 
-def generate_plan(db: Session, incident: Incident):
+def generate_plan(db: Session, incident: Incident, hospital_mode: str | None = None):
     if not incident.simulation or incident.status == "closed":
         raise HTTPException(409, "Only active training incidents may be optimized")
+    from app.services.mapped_candidates import prepare_mapped, DirectoryUnavailable
+    previous=db.query(RescuePlan).filter_by(incident_id=incident.id).order_by(RescuePlan.version.desc()).first()
+    hospital_mode=hospital_mode or (previous.recommendation.get("hospital_mode","practice") if previous else "practice")
+    mapped_ids=[]; excluded=[]; discovery_warning=None
+    if hospital_mode=="mapped":
+        try:
+            mapped_ids,excluded=prepare_mapped(db,incident)
+        except DirectoryUnavailable:
+            # Replanning may reuse only the prior incident's explicitly mapped training pool.
+            if previous and previous.recommendation.get("hospital_mode")=="mapped":
+                mapped_ids=previous.recommendation.get("mapped_candidate_ids",[])
+                discovery_warning="Directory unavailable; using previously discovered training candidates."
+            else:
+                raise HTTPException(503,"Mapped hospital discovery failed. Retry or explicitly select practice mode.")
     now = datetime.now(timezone.utc)
     # Synthetic registry records are scenario inputs, not live provider telemetry.
     # Do not expire explicitly simulated availability merely due to elapsed demo time.
@@ -36,6 +50,7 @@ def generate_plan(db: Session, incident: Incident):
             fixed[row.kind]=rid
     # Preserve all viable existing assignments; do not silently substitute a committed crew.
     rows=db.query(Resource).filter_by(simulation=True).all()
+    rows=[row for row in rows if row.kind!="hospital" or (row.id in mapped_ids if hospital_mode=="mapped" else not row.id.startswith("T-"))]
     matrix, routing_status=road_matrix(incident,rows)
     route_sources={}
     for row in rows:
@@ -75,7 +90,7 @@ def generate_plan(db: Session, incident: Incident):
         return round(seconds/60,2) if seconds is not None else None
     def ident(resource):
         return resource.resource_id if resource else None
-    recommendation = dict(algorithm="member2_rescuepath_cp_sat",solver_status=result.solver_status,
+    recommendation = dict(hospital_mode=hospital_mode,mapped_candidate_ids=mapped_ids,excluded_facilities=excluded,discovery_warning=discovery_warning,algorithm="member2_rescuepath_cp_sat",solver_status=result.solver_status,
         responder_id=ident(result.selected_responder),ambulance_id=ident(result.selected_ambulance),
         hospital_id=ident(result.selected_hospital),first_assistance_minutes=mins(result.estimated_first_assistance_time),
         appropriate_care_minutes=mins(result.estimated_time_to_appropriate_care),

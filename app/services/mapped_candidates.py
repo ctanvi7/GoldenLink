@@ -4,7 +4,7 @@ from app.models import Resource
 from app.services.facility_discovery import discover, DirectoryUnavailable
 
 SPECIALTY=re.compile(r"\b(eye|ophthalm\w*|nethralaya|netralaya|dental|dentist|ayurved\w*|homeopath\w*|clinic|primary health\w*|fertility|ivf|dialysis|physiotherapy|psychiatr\w*|maternity|children|paediatric|pediatric)\b",re.I)
-GENERAL=re.compile(r"\b(hospital|medical college|multispeciality|multispecialty|multi speciality|multi specialty|trauma cent(?:re|er))\b",re.I)
+GENERAL=re.compile(r"\b(hospitals?|medical college|multispeciality|multispecialty|multi speciality|multi specialty|trauma cent(?:re|er))\b",re.I)
 
 def screen(facility):
     name=facility.get("name","")

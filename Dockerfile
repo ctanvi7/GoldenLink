@@ -12,7 +12,8 @@ RUN pip install --no-cache-dir -r requirements.txt
 COPY app/ app/
 COPY goldenlink_intelligence/ goldenlink_intelligence/
 COPY seed_demo.py .
+COPY scripts/start_demo.py scripts/smoke_deployment.py scripts/
 COPY --from=frontend /build/dist frontend/dist
 ENV PYTHONUNBUFFERED=1
 EXPOSE 8000
-CMD ["sh","-c","python seed_demo.py && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-8000}"]
+CMD ["python", "-m", "scripts.start_demo"]

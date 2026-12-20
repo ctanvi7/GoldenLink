@@ -6,7 +6,7 @@ A self-healing emergency response coordination network for India's golden hour.
 
 **Road Safety Innovation Challenge & Hackathon 2027 — Theme 03: Emergency Care that Saves Crash Victims**
 
-[Live training prototype](https://goldenlink.onrender.com/) · [Idea submission (PDF)](docs/submission/GoldenLink_AI_Idea_Submission_Final.pdf) · [Pitch deck (PDF)](docs/submission/GoldenLink_AI_Final_Pitch.pdf) · [Editable pitch deck (PPTX)](docs/submission/GoldenLink_AI_Final_Pitch.pptx) · [Test evidence](docs/RESULTS.md)
+[Live training prototype](https://goldenlink.onrender.com/) · [Idea submission (PDF)](docs/submission/GoldenLink_AI_Idea_Submission_Final.pdf) · [Editable idea (DOCX)](docs/submission/GoldenLink_AI_Idea_Submission_Final.docx) · [Pitch deck (PDF)](docs/submission/GoldenLink_AI_Final_Pitch.pdf) · [Editable pitch deck (PPTX)](docs/submission/GoldenLink_AI_Final_Pitch.pptx) · [Test evidence](docs/RESULTS.md) · **[50-scenario validation report](docs/VALIDATION_REPORT.md)**
 
 > **Training prototype only.** Use fictional incidents. No real emergency service is contacted, and no clinical advice or real dispatch is provided. The public demo shares synthetic data across visitors; never enter personal information. In a real emergency, use the official emergency services.
 
@@ -15,6 +15,10 @@ A self-healing emergency response coordination network for India's golden hour.
 An ambulance arriving at a crash scene is not enough if witnesses, first responders, ambulance crews and receiving hospitals have incomplete or outdated information. An incident can lose valuable time when a crew is committed elsewhere, a receiving hospital lacks the necessary capability, or a previously available resource becomes unavailable. GoldenLink addresses fragmentation across the entire rescue pathway, from first report to confirmed hospital handover.
 
 The primary beneficiaries are injured road users, especially two-wheeler occupants and pedestrians on rural roads and highways. CoERS's challenge statistics report 36.3 deaths per 100 crashes in India in 2024; 70.8% of fatalities occurred in rural areas and 66.8% were two-wheeler occupants or pedestrians. A 2024 Kerala study of 920 crash victims found that 3% received prehospital care and 2% of first responders had trauma-care training. An Indian highway survey of 225 participants found that access to emergency care could take around 60 minutes or longer. See [evidence and sources](#evidence-and-credits).
+
+### Latest reproducible validation (20 December 2026)
+
+50 synthetic scenarios, 159 incidents, and 250 policy runs: joint CP-SAT returned OPTIMAL in every scenario and reduced modeled aggregate time to appropriate care by 4.49% vs priority greedy and 4.81% vs the other tested baselines. All policies made conflict-free assignments. The research recovery engine met 35/35 injected-failure expectations, and the local Python suite passed 159 tests. These are synthetic research results, not measured ambulance response or survival outcomes. [Method, charts, raw data and reproduction steps](docs/VALIDATION_REPORT.md).
 
 ## 2. Solution overview
 

@@ -1,0 +1,182 @@
+{
+  "common_complete_scenarios": 50,
+  "escalation_cases": 15,
+  "escalation_passed": 15,
+  "limitations": [
+    "All cases are seeded synthetic, with no real crash, patient, weather, or ambulance ETA data.",
+    "Night and rain are illustrative delay proxies only; longer travel-time ranges are assumptions.",
+    "Times are modeled and evaluated on common complete cases; runtime is machine dependent.",
+    "FCFS consumes the sorted feasible pathways in incident arrival order and therefore matches shortest-feasible greedy on these inputs.",
+    "Joint optimization here is a research advisory, not automatically applied to live dispatch.",
+    "The stress tests exercise the research recovery engine, not real-world emergency operations."
+  ],
+  "paired_vs_joint": {
+    "fcfs": {
+      "joint_better": 33,
+      "joint_worse": 0,
+      "matched_scenarios": 50,
+      "reduction_total_care_pct": 4.8056542112389495,
+      "tie": 17
+    },
+    "nearest_available_ambulance": {
+      "joint_better": 33,
+      "joint_worse": 0,
+      "matched_scenarios": 50,
+      "reduction_total_care_pct": 4.8056542112389495,
+      "tie": 17
+    },
+    "priority_greedy": {
+      "joint_better": 39,
+      "joint_worse": 0,
+      "matched_scenarios": 50,
+      "reduction_total_care_pct": 4.490817792571729,
+      "tie": 11
+    },
+    "shortest_feasible_greedy": {
+      "joint_better": 33,
+      "joint_worse": 0,
+      "matched_scenarios": 50,
+      "reduction_total_care_pct": 4.8056542112389495,
+      "tie": 17
+    }
+  },
+  "policy_runs": 250,
+  "recovery_cases": 20,
+  "recovery_passed": 20,
+  "scenario_count": 50,
+  "seed": 20271220,
+  "software_versions": {
+    "networkx": "3.7",
+    "ortools": "9.15.6755",
+    "python": "3.12.16"
+  },
+  "strategies": {
+    "fcfs": {
+      "assigned": 159,
+      "complete_scenarios": 50,
+      "conflicts": 0,
+      "incidents": 159,
+      "matched_incidents": 159,
+      "mean_care_seconds": 1774.377358490566,
+      "median_care_seconds": 1704.0,
+      "median_first_assistance_seconds": 302.0,
+      "median_runtime_ms": 0.3464849999090802,
+      "p90_care_seconds": 2611.8000000000006,
+      "p90_first_assistance_seconds": 536.2,
+      "p90_runtime_ms": 0.7507184999781202,
+      "scenarios": 50,
+      "solver_status_counts": {
+        "HEURISTIC": 50
+      },
+      "unassigned": 0
+    },
+    "goldenlink_joint": {
+      "assigned": 159,
+      "complete_scenarios": 50,
+      "conflicts": 0,
+      "incidents": 159,
+      "matched_incidents": 159,
+      "mean_care_seconds": 1689.1069182389938,
+      "median_care_seconds": 1627.0,
+      "median_first_assistance_seconds": 284.0,
+      "median_runtime_ms": 8.174451999991561,
+      "p90_care_seconds": 2453.8000000000006,
+      "p90_first_assistance_seconds": 516.6000000000003,
+      "p90_runtime_ms": 18.89512430002469,
+      "scenarios": 50,
+      "solver_status_counts": {
+        "OPTIMAL": 50
+      },
+      "unassigned": 0
+    },
+    "nearest_available_ambulance": {
+      "assigned": 159,
+      "complete_scenarios": 50,
+      "conflicts": 0,
+      "incidents": 159,
+      "matched_incidents": 159,
+      "mean_care_seconds": 1774.377358490566,
+      "median_care_seconds": 1704.0,
+      "median_first_assistance_seconds": 302.0,
+      "median_runtime_ms": 0.3955074999453245,
+      "p90_care_seconds": 2611.8000000000006,
+      "p90_first_assistance_seconds": 536.2,
+      "p90_runtime_ms": 0.9033737999175173,
+      "scenarios": 50,
+      "solver_status_counts": {
+        "HEURISTIC": 50
+      },
+      "unassigned": 0
+    },
+    "priority_greedy": {
+      "assigned": 159,
+      "complete_scenarios": 50,
+      "conflicts": 0,
+      "incidents": 159,
+      "matched_incidents": 159,
+      "mean_care_seconds": 1768.5283018867924,
+      "median_care_seconds": 1678.0,
+      "median_first_assistance_seconds": 306.0,
+      "median_runtime_ms": 0.34360099999730664,
+      "p90_care_seconds": 2647.6000000000013,
+      "p90_first_assistance_seconds": 536.0,
+      "p90_runtime_ms": 0.7521264000729388,
+      "scenarios": 50,
+      "solver_status_counts": {
+        "HEURISTIC": 50
+      },
+      "unassigned": 0
+    },
+    "shortest_feasible_greedy": {
+      "assigned": 159,
+      "complete_scenarios": 50,
+      "conflicts": 0,
+      "incidents": 159,
+      "matched_incidents": 159,
+      "mean_care_seconds": 1774.377358490566,
+      "median_care_seconds": 1704.0,
+      "median_first_assistance_seconds": 302.0,
+      "median_runtime_ms": 0.3586385000176051,
+      "p90_care_seconds": 2611.8000000000006,
+      "p90_first_assistance_seconds": 536.2,
+      "p90_runtime_ms": 0.8365341000171611,
+      "scenarios": 50,
+      "solver_status_counts": {
+        "HEURISTIC": 50
+      },
+      "unassigned": 0
+    }
+  },
+  "stress_buckets": {
+    "all_hospital_routes_unavailable": {
+      "cases": 5,
+      "passed": 5
+    },
+    "ambulance_failure_with_backup": {
+      "cases": 5,
+      "passed": 5
+    },
+    "ambulance_shortage": {
+      "cases": 5,
+      "passed": 5
+    },
+    "capability_mismatch": {
+      "cases": 5,
+      "passed": 5
+    },
+    "hospital_failure_with_backup": {
+      "cases": 5,
+      "passed": 5
+    },
+    "responder_failure_with_backup": {
+      "cases": 5,
+      "passed": 5
+    },
+    "single_route_blocked_with_alternative": {
+      "cases": 5,
+      "passed": 5
+    }
+  },
+  "stress_cases": 35,
+  "stress_passed": 35
+}

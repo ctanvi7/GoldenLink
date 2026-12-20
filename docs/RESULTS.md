@@ -2,6 +2,10 @@
 
 [Return to README](../README.md)
 
+## Latest reproducible research validation
+
+See the [20 December 2026 comparative and resilience validation report](VALIDATION_REPORT.md): 50 seeded synthetic scenarios, 250 policy runs, 35/35 failure expectations met, and 159 passing local Python tests. The older CI verification and controlled conflict example below remain separate historical evidence. No field-response claims are made.
+
 ## Verified run
 
 - Application commit: [`29f550bc0790dcf6130629efcdc93d70a36197dd`](https://github.com/ctanvi7/GoldenLink/commit/29f550bc0790dcf6130629efcdc93d70a36197dd)

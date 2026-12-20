@@ -13,7 +13,7 @@ Training prototype only. No real emergency services are contacted. Never use rea
 9. Check coverage: modeled ambulance access, not verified regional service performance.
 
 ## Private deployment
-Dockerfile builds one same-origin service. Set DEMO_ACCESS_TOKEN to a long random URL-safe secret, use HTTPS and persistent SQLite storage, and share the access code privately. This is an exercise gate, not per-user authorization. Never expose the ungated backend. Verify each participant can open and coordinate the same test incident. Use browser GPS only after consent; HTTPS is required on phones.
+Dockerfile builds one same-origin service. Use HTTPS and persistent storage if retention is needed. The public demo requires no login or access code. All visitors share training data; do not enter real personal information. Verify each participant can open and coordinate the same test incident. Use browser GPS only after consent; HTTPS is required on phones.
 
 ## Evidence to capture
 - Successful solver status and runtime; estimated, not measured clinical care time.

@@ -10,7 +10,6 @@ from app.config import settings
 
 def test_complete_training_flow(monkeypatch):
     monkeypatch.setattr(settings,"enable_public_road_routing",False)
-    monkeypatch.setattr(settings,"demo_access_token","")
     engine=create_engine("sqlite://",connect_args={"check_same_thread":False},poolclass=StaticPool)
     Base.metadata.create_all(engine)
     def override():

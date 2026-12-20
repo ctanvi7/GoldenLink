@@ -171,3 +171,28 @@ def list_plans(incident_id: str, db: Session = Depends(get_db), role: str = Depe
         (db.query(Assignment).filter(Assignment.incident_id==incident_id,Assignment.state.in_(active)).all()
          if i==0 and p.status in ("proposed","infeasible") else db.query(Assignment).filter_by(plan_id=p.id).all())])
         for i,p in enumerate(plans)]
+
+
+@router.post("/{incident_id}/end-test")
+async def end_test(incident_id: str, db: Session = Depends(get_db), role: str = Depends(require_role("dispatcher","admin"))):
+    incident=db.get(Incident,incident_id)
+    if not incident or not incident.simulation:
+        raise HTTPException(404,"Training incident not found")
+    states=("requested","accepted","en_route","arrived","transporting","at_hospital")
+    assignments=db.query(Assignment).filter(Assignment.incident_id==incident_id,Assignment.state.in_(states)).all()
+    was_closed=incident.status=="closed"
+    released=[]
+    for a in assignments:
+        a.state="cancelled"
+        resource=db.get(Resource,a.resource_id)
+        other=db.query(Assignment).filter(Assignment.resource_id==a.resource_id,Assignment.incident_id!=incident_id,Assignment.state.in_(states)).first()
+        if resource and resource.simulation and resource.status=="busy" and not other:
+            resource.status="available"
+            released.append(resource.id)
+    if not was_closed:
+        for p in db.query(RescuePlan).filter(RescuePlan.incident_id==incident_id,RescuePlan.status.in_(["approved","proposed","infeasible"])).all():
+            p.status="cancelled"
+        incident.status="closed"
+    db.commit()
+    await record_event(db,incident_id,"STALE_TRAINING_ASSIGNMENTS_RELEASED" if was_closed else "TRAINING_INCIDENT_ENDED",{"cancelled_assignments":len(assignments),"released_resources":released,"note":"Training exercise ended; no patient handover claimed."},role)
+    return {"incident_id":incident_id,"status":"closed","released_resources":released,"cancelled_assignments":len(assignments)}

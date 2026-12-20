@@ -1,7 +1,9 @@
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Query
 from fastapi.staticfiles import StaticFiles
 from pathlib import Path
-from app.security import valid_demo_token
+from app.public_limits import allow_public_request
+from fastapi import Request
+from fastapi.responses import JSONResponse
 from fastapi.middleware.cors import CORSMiddleware
 from app.config import settings
 from app.database import Base, engine, SessionLocal
@@ -24,6 +26,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.middleware("http")
+async def public_demo_limits(request: Request, call_next):
+    if not allow_public_request(request.method,request.url.path):
+        return JSONResponse({"detail":"Public training demo limit reached; retry later."},status_code=429)
+    return await call_next(request)
 
 app.include_router(incidents.router)
 app.include_router(resources.router)
@@ -48,10 +56,6 @@ def health():
 
 @app.websocket("/ws/incidents/{incident_id}")
 async def incident_socket(websocket: WebSocket, incident_id: str, after_event_id: int = Query(default=0, ge=0)):
-    if settings.demo_access_token:
-        protocols=websocket.scope.get("subprotocols",[])
-        if len(protocols)!=2 or protocols[0]!="goldenlink" or not valid_demo_token(protocols[1]):
-            await websocket.close(code=1008); return
     await manager.connect(incident_id, websocket)
     try:
         with SessionLocal() as db:

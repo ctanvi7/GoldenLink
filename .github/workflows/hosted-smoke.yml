@@ -1,0 +1,18 @@
+name: GoldenLink hosted smoke test
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  training-demo:
+    runs-on: ubuntu-latest
+    environment: goldenlink-demo
+    env:
+      GOLDENLINK_URL: ${{ vars.GOLDENLINK_URL }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install "httpx>=0.27,<1" "websockets>=12"
+      - run: python -m scripts.smoke_deployment --live

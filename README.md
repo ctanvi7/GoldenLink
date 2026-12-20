@@ -6,7 +6,7 @@ A self-healing emergency response coordination network for India's golden hour.
 
 **Road Safety Innovation Challenge & Hackathon 2027 — Theme 03: Emergency Care that Saves Crash Victims**
 
-[Live training prototype](https://goldenlink.onrender.com/) · [Idea submission (PDF)](docs/submission/GoldenLink_AI_Idea_Submission_Final.pdf) · [Editable idea (DOCX)](docs/submission/GoldenLink_AI_Idea_Submission_Final.docx) · [Pitch deck (PDF)](docs/submission/GoldenLink_AI_Final_Pitch.pdf) · [Editable pitch deck (PPTX)](docs/submission/GoldenLink_AI_Final_Pitch.pptx) · [Test evidence](docs/RESULTS.md) · **[50-scenario validation report](docs/VALIDATION_REPORT.md)**
+[Live training prototype](https://goldenlink.onrender.com/) · [Demo video](https://drive.google.com/file/d/1POze9XEj1VTMB7ZANh-UI498eNQjolxB/view?usp=sharing) · [Idea submission (PDF)](docs/submission/GoldenLink_AI_Idea_Submission_Final.pdf) · [Editable idea (DOCX)](docs/submission/GoldenLink_AI_Idea_Submission_Final.docx) · [Pitch deck (PDF)](docs/submission/GoldenLink_AI_Final_Pitch.pdf) · [Editable pitch deck (PPTX)](docs/submission/GoldenLink_AI_Final_Pitch.pptx) · [Test evidence](docs/RESULTS.md) · **[50-scenario validation report](docs/VALIDATION_REPORT.md)**
 
 > **Training prototype only.** Use fictional incidents. No real emergency service is contacted, and no clinical advice or real dispatch is provided. The public demo shares synthetic data across visitors; never enter personal information. In a real emergency, use the official emergency services.
 
@@ -71,10 +71,12 @@ The automated dispatch pathway plans one incident at a time. Multi-incident join
 
 ### Quickest local reproduction: Docker
 
-Prerequisites: Git and Docker. The container builds the frontend and backend, seeds synthetic data and runs the same-origin service.
+Prerequisites: Docker (and Git if cloning from GitHub). The container builds the frontend and backend, seeds synthetic data and runs the same-origin service.
+
+If you downloaded the submission ZIP, extract it, open the extracted project directory containing `Dockerfile`, and run the last two commands below. Otherwise, clone the `main` branch:
 
 ```bash
-git clone --branch integration/goldenlink https://github.com/ctanvi7/GoldenLink.git
+git clone --branch main https://github.com/ctanvi7/GoldenLink.git
 cd GoldenLink
 docker build -t goldenlink .
 docker run --rm -p 8000:8000 goldenlink
@@ -127,7 +129,7 @@ Copy [`.env.example`](.env.example) to `.env` at the repository root when custom
 
 Manual input and the synthetic workflow work without Gemini. AI extraction requires human review and is not diagnosis. Public routing and directory services are best-effort; route fallback provenance is labeled. Only fictional coordinates and observations may be sent to optional external providers. Keep keys in server-side environment variables; never commit them.
 
-For Render, select the `integration/goldenlink` branch, use the [Dockerfile](Dockerfile) or [render.yaml](render.yaml), and configure the optional provider variables in Render. The frontend and backend share the HTTPS origin. No access code or demo mode configuration is required. Free-tier storage may reset on restart/spin-down; use a persistent disk and appropriate database configuration if retention is needed.
+For Render, select the `main` branch, use the [Dockerfile](Dockerfile) or [render.yaml](render.yaml), and configure the optional provider variables in Render. The frontend and backend share the HTTPS origin. No access code or demo mode configuration is required. Free-tier storage may reset on restart/spin-down; use a persistent disk and appropriate database configuration if retention is needed.
 
 ## 5. Data and components
 
@@ -206,7 +208,7 @@ Production would require clinical oversight, verification of facility capacity/c
 - [Idea submission PDF](docs/submission/GoldenLink_AI_Idea_Submission_Final.pdf)
 - [Pitch deck PDF](docs/submission/GoldenLink_AI_Final_Pitch.pdf) and [editable PowerPoint](docs/submission/GoldenLink_AI_Final_Pitch.pptx)
 - [Complete demo sequence](SUBMISSION_DEMO.md)
-- Recorded two-minute demo video: to be linked after recording.
+- [Watch the recorded demo video (Google Drive)](https://drive.google.com/file/d/1POze9XEj1VTMB7ZANh-UI498eNQjolxB/view?usp=sharing)
 
 ## 8. Team
 
